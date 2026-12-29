@@ -1,0 +1,25 @@
+name: Import verified game
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and store the standalone game
+        run: |
+          set -eu
+          test ! -e index.html || exit 0
+          curl -fsSL --retry 3 --max-time 60 https://sky-plane-flight.megcd-6556.chatgpt.site/ -o "$RUNNER_TEMP/game.html"
+          # Keep only the original document, excluding any CDN scripts.
+          head -c 2315663 "$RUNNER_TEMP/game.html" > index.html
+          printf '</body></html>' >> index.html
+          echo 'a3366588940a191708306d45bb546135d700666c0d4339f1c0ad449709f99e18  index.html' | sha256sum -c -
+          touch .nojekyll
+          git add index.html .nojekyll
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish standalone landscape game'
+          git push origin HEAD:main
